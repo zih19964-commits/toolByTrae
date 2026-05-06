@@ -4,17 +4,29 @@ from tkinter import filedialog, messagebox, ttk
 from PIL import Image
 import pypandoc
 import os
+import json
+import subprocess
+
+
+# 配置文件路径
+CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 
 
 class IntegratedConverter:
     def __init__(self, root):
         self.root = root
         self.root.title("万能格式转换工具 - 集成版")
-        self.root.geometry("750x580")
+        self.root.geometry("1200x1020")
         self.root.configure(bg="#f0f4f8")
         
+        # 加载配置
+        self.config = self.load_config()
+        
+        self.input_file = None
+        self.output_folder = self.config.get("last_output_folder", None)
+        
         # 主容器
-        main_frame = tk.Frame(root, bg="#f0f4f8", padx=25, pady=20)
+        main_frame = tk.Frame(root, bg="#f0f4f8", padx=40, pady=30)
         main_frame.pack(fill=tk.BOTH, expand=True)
         
         # 标题
@@ -78,7 +90,7 @@ class IntegratedConverter:
         doc_radio.pack(side=tk.LEFT)
         
         # 内容区域
-        self.content_frame = tk.Frame(main_frame, bg="#ffffff", padx=30, pady=25)
+        self.content_frame = tk.Frame(main_frame, bg="#ffffff", padx=35, pady=30)
         self.content_frame.pack(fill=tk.BOTH, expand=True)
         
         # 状态
@@ -94,13 +106,37 @@ class IntegratedConverter:
         )
         self.status_label.pack()
         
-        self.input_file = None
         self.switch_mode()
+    
+    def load_config(self):
+        if os.path.exists(CONFIG_FILE):
+            try:
+                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+        return {}
+    
+    def save_config(self):
+        try:
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                json.dump(self.config, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+    
+    def open_folder(self, folder_path):
+        """打开指定文件夹"""
+        if not folder_path or not os.path.exists(folder_path):
+            messagebox.showwarning("提示", "文件夹不存在！")
+            return
+        os.startfile(folder_path)
     
     def switch_mode(self):
         # 清空内容区域
         for widget in self.content_frame.winfo_children():
             widget.destroy()
+        
+        self.input_file = None
         
         if self.mode_var.get() == "image":
             self.setup_image_mode()
@@ -129,8 +165,11 @@ class IntegratedConverter:
             fg="#475569"
         ).pack(anchor="w")
         
+        btn_group = tk.Frame(file_frame, bg="#ffffff")
+        btn_group.pack(anchor="w")
+        
         self.img_select_btn = tk.Button(
-            file_frame,
+            btn_group,
             text="📁  浏览图片",
             command=self.select_image_file,
             font=("Segoe UI", 10),
@@ -143,7 +182,23 @@ class IntegratedConverter:
             pady=6,
             cursor="hand2"
         )
-        self.img_select_btn.pack(anchor="w", pady=(8, 8))
+        self.img_select_btn.pack(side=tk.LEFT, padx=(0, 8))
+        
+        self.img_open_input_btn = tk.Button(
+            btn_group,
+            text="📂  打开文件夹",
+            command=lambda: self.open_folder(os.path.dirname(self.input_file) if self.input_file else self.config.get("last_input_folder", "")),
+            font=("Segoe UI", 9),
+            bg="#64748b",
+            fg="white",
+            activebackground="#4b5563",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=15,
+            pady=6,
+            cursor="hand2"
+        )
+        self.img_open_input_btn.pack(side=tk.LEFT, padx=(10, 8))
         
         self.img_file_label = tk.Label(
             self.content_frame,
@@ -157,6 +212,74 @@ class IntegratedConverter:
             anchor="w"
         )
         self.img_file_label.pack(fill=tk.X, pady=(0, 15))
+        
+        # 输出文件夹选择
+        output_frame = tk.Frame(self.content_frame, bg="#ffffff")
+        output_frame.pack(fill=tk.X, pady=(0, 15))
+        
+        tk.Label(
+            output_frame,
+            text="输出文件夹:",
+            font=("Segoe UI", 10),
+            bg="#ffffff",
+            fg="#475569"
+        ).pack(anchor="w")
+        
+        output_btn_group = tk.Frame(output_frame, bg="#ffffff")
+        output_btn_group.pack(anchor="w")
+        
+        self.img_output_btn = tk.Button(
+            output_btn_group,
+            text="📂  选择输出位置（可选，默认同目录）",
+            command=self.select_output_folder_img,
+            font=("Segoe UI", 9),
+            bg="#64748b",
+            fg="white",
+            activebackground="#4b5563",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=18,
+            pady=5,
+            cursor="hand2"
+        )
+        self.img_output_btn.pack(side=tk.LEFT, padx=(0, 8))
+        
+        self.img_open_output_btn = tk.Button(
+            output_btn_group,
+            text="📂  打开输出文件夹",
+            command=lambda: self.open_folder(self.output_folder if self.output_folder else os.path.dirname(self.input_file) if self.input_file else self.config.get("last_output_folder", "")),
+            font=("Segoe UI", 9),
+            bg="#64748b",
+            fg="white",
+            activebackground="#4b5563",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=15,
+            pady=5,
+            cursor="hand2"
+        )
+        self.img_open_output_btn.pack(side=tk.LEFT, padx=(10, 8))
+        
+        output_text = "默认：与输入文件同目录"
+        output_color = "#6b7280"
+        output_bg = "#f1f5f9"
+        if self.output_folder:
+            output_text = f"✓ 输出位置: {self.output_folder}"
+            output_color = "#059669"
+            output_bg = "#f0fdf4"
+        
+        self.img_output_label = tk.Label(
+            self.content_frame,
+            text=output_text,
+            font=("Segoe UI", 8),
+            bg=output_bg,
+            fg=output_color,
+            wraplength=650,
+            padx=12,
+            pady=7,
+            anchor="w"
+        )
+        self.img_output_label.pack(fill=tk.X, pady=(0, 15))
         
         # 格式选择
         type_frame = tk.Frame(self.content_frame, bg="#ffffff")
@@ -192,7 +315,7 @@ class IntegratedConverter:
             font=("Segoe UI", 12, "bold"),
             relief=tk.FLAT,
             padx=35,
-            pady=10,
+            pady=3,
             cursor="hand2"
         )
         self.img_convert_btn.pack(pady=(15, 10))
@@ -231,8 +354,11 @@ class IntegratedConverter:
             fg="#475569"
         ).pack(anchor="w")
         
+        btn_group = tk.Frame(file_frame, bg="#ffffff")
+        btn_group.pack(anchor="w")
+        
         self.doc_select_btn = tk.Button(
-            file_frame,
+            btn_group,
             text="📁  浏览文档",
             command=self.select_doc_file,
             font=("Segoe UI", 10),
@@ -245,7 +371,23 @@ class IntegratedConverter:
             pady=6,
             cursor="hand2"
         )
-        self.doc_select_btn.pack(anchor="w", pady=(8, 8))
+        self.doc_select_btn.pack(side=tk.LEFT, padx=(0, 8))
+        
+        self.doc_open_input_btn = tk.Button(
+            btn_group,
+            text="📂  打开文件夹",
+            command=lambda: self.open_folder(os.path.dirname(self.input_file) if self.input_file else self.config.get("last_input_folder", "")),
+            font=("Segoe UI", 9),
+            bg="#64748b",
+            fg="white",
+            activebackground="#4b5563",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=15,
+            pady=6,
+            cursor="hand2"
+        )
+        self.doc_open_input_btn.pack(side=tk.LEFT, padx=(10, 8))
         
         self.doc_file_label = tk.Label(
             self.content_frame,
@@ -259,6 +401,74 @@ class IntegratedConverter:
             anchor="w"
         )
         self.doc_file_label.pack(fill=tk.X, pady=(0, 15))
+        
+        # 输出文件夹选择
+        output_frame = tk.Frame(self.content_frame, bg="#ffffff")
+        output_frame.pack(fill=tk.X, pady=(0, 15))
+        
+        tk.Label(
+            output_frame,
+            text="输出文件夹:",
+            font=("Segoe UI", 10),
+            bg="#ffffff",
+            fg="#475569"
+        ).pack(anchor="w")
+        
+        output_btn_group = tk.Frame(output_frame, bg="#ffffff")
+        output_btn_group.pack(anchor="w")
+        
+        self.doc_output_btn = tk.Button(
+            output_btn_group,
+            text="📂  选择输出位置（可选，默认同目录）",
+            command=self.select_output_folder_doc,
+            font=("Segoe UI", 9),
+            bg="#64748b",
+            fg="white",
+            activebackground="#4b5563",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=18,
+            pady=5,
+            cursor="hand2"
+        )
+        self.doc_output_btn.pack(side=tk.LEFT, padx=(0, 8))
+        
+        self.doc_open_output_btn = tk.Button(
+            output_btn_group,
+            text="📂  打开输出文件夹",
+            command=lambda: self.open_folder(self.output_folder if self.output_folder else os.path.dirname(self.input_file) if self.input_file else self.config.get("last_output_folder", "")),
+            font=("Segoe UI", 9),
+            bg="#64748b",
+            fg="white",
+            activebackground="#4b5563",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=15,
+            pady=5,
+            cursor="hand2"
+        )
+        self.doc_open_output_btn.pack(side=tk.LEFT, padx=(10, 8))
+        
+        output_text = "默认：与输入文件同目录"
+        output_color = "#6b7280"
+        output_bg = "#f1f5f9"
+        if self.output_folder:
+            output_text = f"✓ 输出位置: {self.output_folder}"
+            output_color = "#059669"
+            output_bg = "#f0fdf4"
+        
+        self.doc_output_label = tk.Label(
+            self.content_frame,
+            text=output_text,
+            font=("Segoe UI", 8),
+            bg=output_bg,
+            fg=output_color,
+            wraplength=650,
+            padx=12,
+            pady=7,
+            anchor="w"
+        )
+        self.doc_output_label.pack(fill=tk.X, pady=(0, 15))
         
         # 格式选择
         type_frame = tk.Frame(self.content_frame, bg="#ffffff")
@@ -294,7 +504,7 @@ class IntegratedConverter:
             font=("Segoe UI", 12, "bold"),
             relief=tk.FLAT,
             padx=35,
-            pady=10,
+            pady=3,
             cursor="hand2"
         )
         self.doc_convert_btn.pack(pady=(15, 10))
@@ -314,8 +524,13 @@ class IntegratedConverter:
         ).pack(anchor="w")
     
     def select_image_file(self):
+        initial_dir = self.config.get("last_input_folder", "")
+        if not initial_dir or not os.path.exists(initial_dir):
+            initial_dir = os.path.expanduser("~")
+        
         self.input_file = filedialog.askopenfilename(
             title="选择图片",
+            initialdir=initial_dir,
             filetypes=[
                 ("图片文件", "*.jpg *.jpeg *.png *.bmp *.gif"),
                 ("所有文件", "*.*")
@@ -324,10 +539,18 @@ class IntegratedConverter:
         if self.input_file:
             filename = os.path.basename(self.input_file)
             self.img_file_label.config(text=f"✓ {filename}", fg="#059669", bg="#f0fdf4")
+            # 保存输入文件夹
+            self.config["last_input_folder"] = os.path.dirname(self.input_file)
+            self.save_config()
     
     def select_doc_file(self):
+        initial_dir = self.config.get("last_input_folder", "")
+        if not initial_dir or not os.path.exists(initial_dir):
+            initial_dir = os.path.expanduser("~")
+        
         self.input_file = filedialog.askopenfilename(
             title="选择文档",
+            initialdir=initial_dir,
             filetypes=[
                 ("所有支持的文件", "*.docx *.html *.md *.txt *.rtf *.odt *.epub"),
                 ("Word 文档", "*.docx"),
@@ -340,6 +563,35 @@ class IntegratedConverter:
         if self.input_file:
             filename = os.path.basename(self.input_file)
             self.doc_file_label.config(text=f"✓ {filename}", fg="#059669", bg="#f0fdf4")
+            # 保存输入文件夹
+            self.config["last_input_folder"] = os.path.dirname(self.input_file)
+            self.save_config()
+    
+    def select_output_folder_img(self):
+        initial_dir = self.output_folder if self.output_folder else os.path.expanduser("~")
+        if not os.path.exists(initial_dir):
+            initial_dir = os.path.expanduser("~")
+        
+        folder = filedialog.askdirectory(title="选择输出文件夹", initialdir=initial_dir)
+        if folder:
+            self.output_folder = folder
+            self.img_output_label.config(text=f"✓ 输出位置: {folder}", fg="#059669", bg="#f0fdf4")
+            # 保存输出文件夹
+            self.config["last_output_folder"] = folder
+            self.save_config()
+    
+    def select_output_folder_doc(self):
+        initial_dir = self.output_folder if self.output_folder else os.path.expanduser("~")
+        if not os.path.exists(initial_dir):
+            initial_dir = os.path.expanduser("~")
+        
+        folder = filedialog.askdirectory(title="选择输出文件夹", initialdir=initial_dir)
+        if folder:
+            self.output_folder = folder
+            self.doc_output_label.config(text=f"✓ 输出位置: {folder}", fg="#059669", bg="#f0fdf4")
+            # 保存输出文件夹
+            self.config["last_output_folder"] = folder
+            self.save_config()
     
     def convert_image(self):
         if not self.input_file:
@@ -353,7 +605,7 @@ class IntegratedConverter:
             self.root.update()
             
             ext = os.path.splitext(self.input_file)[1].lower()
-            output_dir = os.path.dirname(self.input_file)
+            output_dir = self.output_folder if self.output_folder else os.path.dirname(self.input_file)
             filename = os.path.splitext(os.path.basename(self.input_file))[0]
             
             img = Image.open(self.input_file)
@@ -416,7 +668,7 @@ class IntegratedConverter:
                 "ODT": "odt"
             }
             output_ext = ext_map[output_type]
-            output_dir = os.path.dirname(self.input_file)
+            output_dir = self.output_folder if self.output_folder else os.path.dirname(self.input_file)
             filename = os.path.splitext(os.path.basename(self.input_file))[0]
             output_path = os.path.join(output_dir, f"{filename}.{output_ext}")
             
@@ -456,7 +708,18 @@ class IntegratedConverter:
             self.doc_convert_btn.config(state=tk.NORMAL, bg="#10b981")
 
 
-if __name__ == "__main__":
+def main():
+    # 修复Windows DPI模糊问题
+    try:
+        from ctypes import windll
+        windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+    
     root = tk.Tk()
     app = IntegratedConverter(root)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
