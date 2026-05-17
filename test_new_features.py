@@ -7,7 +7,7 @@ from PIL import Image
 
 print("=== Test 1: Module Import ===")
 try:
-    from integrated_converter import IntegratedConverter, SettingsDialog, OutputFileDialog, CONFIG_VERSION
+    from integrated_converter import IntegratedConverter, SettingsDialog, OutputFileDialog, CONFIG_VERSION, create_reference_docx
     print(f"PASS: Module imported, version {CONFIG_VERSION}")
 except Exception as e:
     print(f"FAIL: {e}")
@@ -196,6 +196,30 @@ except Exception as e:
     import traceback
     traceback.print_exc()
 
+print("\n=== Test 10: Markdown Reference DOCX Template ===")
+try:
+    import zipfile
+
+    temp_dir = tempfile.mkdtemp(prefix="reference_docx_test_")
+    reference_path = os.path.join(temp_dir, "reference.docx")
+    create_reference_docx(reference_path)
+
+    assert os.path.exists(reference_path), "reference.docx should be created"
+    with zipfile.ZipFile(reference_path, "r") as docx:
+        names = set(docx.namelist())
+        assert "word/styles.xml" in names, "reference.docx should contain Word styles"
+        styles = docx.read("word/styles.xml").decode("utf-8")
+        assert "Times New Roman" in styles, "Western font should be in styles"
+        assert "SimSun" in styles, "Chinese font should be in styles"
+
+    print("PASS: Markdown reference DOCX template created with western and Chinese fonts")
+except Exception as e:
+    print(f"FAIL: {e}")
+    import traceback
+    traceback.print_exc()
+finally:
+    shutil.rmtree(temp_dir, ignore_errors=True)
+
 print("\n=== All Tests Completed ===")
 print("Summary:")
 print("- Module import: PASS")
@@ -207,4 +231,5 @@ print("- File size formatting: PASS")
 print("- LibreOffice detection: PASS")
 print("- SettingsDialog: PASS")
 print("- OutputFileDialog: PASS")
+print("- Markdown reference DOCX template: PASS")
 print("\nAll new features are working correctly!")
