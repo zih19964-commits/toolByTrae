@@ -2,3 +2,9 @@
 *.docx
 *.log
 *.txt
+*.backup
+__pycache__/
+*.py[cod]
+.uv-cache/
+.uploads/
+_reference_render_check/

@@ -1,13 +1,12 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from PIL import Image, ImageTk
+from PIL import Image
 import pypandoc
 import os
 import json
 import subprocess
 import threading
 import shutil
-import glob as glob_module
 import tempfile
 import zipfile
 from datetime import datetime
@@ -313,57 +312,6 @@ def ensure_reference_docx(path=None):
     if not os.path.exists(reference_path) or not _reference_docx_has_page_footer(reference_path):
         create_reference_docx(reference_path)
     return reference_path
-
-
-class RoundedButton(tk.Canvas):
-    def __init__(self, parent, text, command, bg_color=None, fg_color=None, 
-                 hover_color=None, font=None, width=120, height=36):
-        super().__init__(parent, width=width, height=height, 
-                        highlightthickness=0, bg=parent.cget("bg"))
-        
-        self.bg_color = bg_color or C["primary"]
-        self.fg_color = fg_color or "#ffffff"
-        self.hover_color = hover_color or self.bg_color
-        self.command = command
-        self.text = text
-        self.font = font or F["button"]
-        self.is_hovered = False
-        
-        self.draw_button(self.bg_color)
-        
-        self.bind("<Enter>", self.on_enter)
-        self.bind("<Leave>", self.on_leave)
-        self.bind("<Button-1>", self.on_click)
-    
-    def draw_button(self, color):
-        self.delete("all")
-        w, h = self.winfo_width(), self.winfo_height()
-        r = 8
-        
-        self.create_rounded_rect(2, 2, w-2, h-2, r, fill=color, outline="")
-        self.create_text(w//2, h//2, text=self.text, fill=self.fg_color, font=self.font)
-    
-    def create_rounded_rect(self, x1, y1, x2, y2, r, **kwargs):
-        points = [x1+r, y1, x2-r, y1, x2, y1, x2, y1+r, x2, y2-r, 
-                 x2, y2, x2-r, y2, x1+r, y2, x1, y2, x1, y2-r, 
-                 x1, y1+r, x1, y1]
-        self.create_polygon(points, smooth=True, **kwargs)
-        self.create_arc(x1, y1, x1+2*r, y1+2*r, start=90, extent=90, fill=color, outline="")
-        self.create_arc(x2-2*r, y1, x2, y1+2*r, start=0, extent=90, fill=color, outline="")
-        self.create_arc(x1, y2-2*r, x1+2*r, y2, start=180, extent=90, fill=color, outline="")
-        self.create_arc(x2-2*r, y2-2*r, x2, y2, start=270, extent=90, fill=color, outline="")
-    
-    def on_enter(self, e):
-        self.is_hovered = True
-        self.draw_button(self.hover_color)
-    
-    def on_leave(self, e):
-        self.is_hovered = False
-        self.draw_button(self.bg_color)
-    
-    def on_click(self, e):
-        if self.command:
-            self.command()
 
 
 class Card(tk.Frame):
