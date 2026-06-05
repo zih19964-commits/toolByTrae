@@ -208,11 +208,18 @@ try:
     with zipfile.ZipFile(reference_path, "r") as docx:
         names = set(docx.namelist())
         assert "word/styles.xml" in names, "reference.docx should contain Word styles"
+        assert "word/footer1.xml" in names, "reference.docx should contain a page-number footer"
         styles = docx.read("word/styles.xml").decode("utf-8")
         assert "Times New Roman" in styles, "Western font should be in styles"
         assert "SimSun" in styles, "Chinese font should be in styles"
+        document_xml = docx.read("word/document.xml").decode("utf-8")
+        footer_xml = docx.read("word/footer1.xml").decode("utf-8")
+        document_rels = docx.read("word/_rels/document.xml.rels").decode("utf-8")
+        assert 'w:type="default"' in document_xml, "Document should reference a default footer"
+        assert "relationships/footer" in document_rels, "Document relationships should include the footer"
+        assert " PAGE " in footer_xml, "Footer should contain a dynamic PAGE field"
 
-    print("PASS: Markdown reference DOCX template created with western and Chinese fonts")
+    print("PASS: Markdown reference DOCX template created with fonts and page-number footer")
 except Exception as e:
     print(f"FAIL: {e}")
     import traceback
@@ -231,5 +238,5 @@ print("- File size formatting: PASS")
 print("- LibreOffice detection: PASS")
 print("- SettingsDialog: PASS")
 print("- OutputFileDialog: PASS")
-print("- Markdown reference DOCX template: PASS")
+print("- Markdown reference DOCX template with page-number footer: PASS")
 print("\nAll new features are working correctly!")

@@ -217,6 +217,7 @@ def create_reference_docx(output_path, western_font="Times New Roman", east_asia
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 </Types>''',
@@ -229,18 +230,43 @@ def create_reference_docx(output_path, western_font="Times New Roman", east_asia
         "word/_rels/document.xml.rels": '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
 </Relationships>''',
         "word/document.xml": '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     <w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Markdown Reference Template</w:t></w:r></w:p>
     <w:p><w:r><w:t>English font: Times New Roman; Chinese font: SimSun.</w:t></w:r></w:p>
     <w:sectPr>
+      <w:footerReference w:type="default" r:id="rId2"/>
       <w:pgSz w:w="12240" w:h="15840"/>
       <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>
     </w:sectPr>
   </w:body>
 </w:document>''',
+        "word/footer1.xml": '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:p>
+    <w:pPr>
+      <w:jc w:val="center"/>
+    </w:pPr>
+    <w:r>
+      <w:fldChar w:fldCharType="begin"/>
+    </w:r>
+    <w:r>
+      <w:instrText xml:space="preserve"> PAGE </w:instrText>
+    </w:r>
+    <w:r>
+      <w:fldChar w:fldCharType="separate"/>
+    </w:r>
+    <w:r>
+      <w:t>1</w:t>
+    </w:r>
+    <w:r>
+      <w:fldChar w:fldCharType="end"/>
+    </w:r>
+  </w:p>
+</w:ftr>''',
         "word/styles.xml": styles_xml,
         "docProps/core.xml": f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
@@ -264,9 +290,27 @@ def create_reference_docx(output_path, western_font="Times New Roman", east_asia
             docx.writestr(name, content)
 
 
+def _reference_docx_has_page_footer(path):
+    try:
+        with zipfile.ZipFile(path, "r") as docx:
+            names = set(docx.namelist())
+            if "word/footer1.xml" not in names:
+                return False
+            document_xml = docx.read("word/document.xml").decode("utf-8")
+            footer_xml = docx.read("word/footer1.xml").decode("utf-8")
+            document_rels = docx.read("word/_rels/document.xml.rels").decode("utf-8")
+            return (
+                'w:type="default"' in document_xml
+                and "relationships/footer" in document_rels
+                and " PAGE " in footer_xml
+            )
+    except Exception:
+        return False
+
+
 def ensure_reference_docx(path=None):
     reference_path = path or DEFAULT_REFERENCE_DOCX
-    if not os.path.exists(reference_path):
+    if not os.path.exists(reference_path) or not _reference_docx_has_page_footer(reference_path):
         create_reference_docx(reference_path)
     return reference_path
 
